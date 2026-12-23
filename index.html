@@ -3,32 +3,221 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>NifiseX Trade Journal</title>
-  <meta name="claude:search" content="A forex trading journal. Log trades with their results in R and see monthly totals, win rate, weekly breakdown and results by reason on a dark summary card.">
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+  <meta name="theme-color" content="#040c14">
+  <title>NifiseX Gold Journal</title>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>NifiseX journal</h1>
-    <p id="msg" role="status"></p>
-    <form id="login" hidden><input id="email" type="email" placeholder="Email" required autocomplete="username"><input id="pass" type="password" placeholder="Password" required autocomplete="current-password"><button>Log in</button></form>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="NifiseX gold journal home">
+        <span class="brand-mark" aria-hidden="true">N</span>
+        <span>NifiseX <strong>gold journal</strong></span>
+      </a>
+      <button id="add-trade" class="button button-primary" type="button" hidden>+ Add trade</button>
+    </header>
+
+    <p id="msg" class="message" role="status" aria-live="polite"></p>
+
+    <form id="login" class="login-card" hidden>
+      <h1>Welcome back</h1>
+      <p>Sign in to your private trade journal.</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" required autocomplete="username">
+      <label for="pass">Password</label>
+      <input id="pass" type="password" required autocomplete="current-password">
+      <button class="button button-primary" type="submit">Log in</button>
+    </form>
+
     <div id="app" hidden>
-      <input type="month" id="month" aria-label="Month"><div id="total"></div><div class="grid" id="stats"></div>
-      <h2 id="qh">By quarter</h2><div id="quarters"></div><h2>By week</h2><div id="weeks"></div><h2>By reason</h2><div id="reasons"></div>
-      <h2>Add a trade</h2>
-      <form id="f" class="grid"><input type="date" id="date" required aria-label="Date"><input id="pair" placeholder="Pair, e.g. EURUSD" required>
-        <select id="reason" aria-label="Reason"><option>Rejection</option><option>Break</option></select>
-        <select id="status" aria-label="Outcome"><option value="win">Win</option><option value="loss">Loss</option><option value="be">Breakeven</option><option value="nt">Not triggered</option></select>
-        <input id="r" type="number" step="0.01" min="0" placeholder="R made or lost" aria-label="R made or lost"><button>Save trade</button>
-      </form>
-      <h2>This month’s trades</h2><div id="list"></div>
-      <h2>Import old trades</h2><textarea id="backup" rows="3" placeholder="Paste the backup text from your old journal" aria-label="Old backup text"></textarea><button id="import" type="button">Import trades</button>
-      <p><button id="out" type="button">Log out</button></p>
+      <section class="period-card" aria-label="Reporting period">
+        <div class="period-tabs" role="group" aria-label="Select period">
+          <button type="button" class="period-tab is-active" data-period="month" aria-pressed="true">Month</button>
+          <button type="button" class="period-tab" data-period="quarter" aria-pressed="false">Quarter</button>
+          <button type="button" class="period-tab" data-period="all" aria-pressed="false">All</button>
+        </div>
+        <label id="month-picker-wrap" class="picker-wrap" for="month-picker">
+          <span class="visually-hidden">Month</span>
+          <input id="month-picker" type="month" aria-label="Month">
+        </label>
+        <div id="quarter-picker" class="quarter-picker" hidden>
+          <label for="year-picker" class="visually-hidden">Year</label>
+          <input id="year-picker" type="number" min="1970" max="2100" inputmode="numeric" aria-label="Year">
+          <label for="quarter-select" class="visually-hidden">Quarter</label>
+          <select id="quarter-select" aria-label="Quarter">
+            <option value="1">Q1</option>
+            <option value="2">Q2</option>
+            <option value="3">Q3</option>
+            <option value="4">Q4</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="summary-card" aria-labelledby="total-label">
+        <div class="summary-heading">
+          <div>
+            <p id="total-label" class="eyebrow">Net result</p>
+            <p id="period-label" class="muted"></p>
+          </div>
+          <span class="instrument-tag">XAUUSD <span>GOLD</span></span>
+        </div>
+        <p id="total" class="total-value">±0R</p>
+        <div class="chart-heading">
+          <h2>Equity curve</h2>
+          <span id="curve-trades" class="muted"></span>
+        </div>
+        <svg id="equity-chart" class="equity-chart" viewBox="0 0 640 220" role="img" aria-label="Equity curve for selected period"></svg>
+      </section>
+
+      <section id="stats" class="stats-grid" aria-label="Performance statistics"></section>
+
+      <section class="group-grid" aria-label="Trade breakdowns">
+        <article class="panel">
+          <div class="panel-heading"><span class="panel-icon direction-icon">↗</span><h2>Direction</h2></div>
+          <div id="direction-stats" class="group-list"></div>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><span class="panel-icon condition-icon">◷</span><h2>Market condition</h2></div>
+          <div id="condition-stats" class="group-list"></div>
+        </article>
+      </section>
+
+      <section id="weekly-section" class="panel breakdown-panel">
+        <div class="panel-heading"><span class="panel-icon">▦</span><h2>Weekly breakdown</h2></div>
+        <div id="weeks" class="breakdown-list"></div>
+      </section>
+
+      <section class="panel breakdown-panel">
+        <div class="panel-heading"><span class="panel-icon">◫</span><h2 id="quarters-heading">Quarterly breakdown</h2></div>
+        <div id="quarters" class="breakdown-list"></div>
+      </section>
+
+      <section class="trades-section">
+        <div class="trades-heading">
+          <div>
+            <p class="eyebrow">Your activity</p>
+            <h2>Trades <span id="trade-count" class="muted"></span></h2>
+          </div>
+          <button id="import-open" class="button button-quiet" type="button">Import backup</button>
+        </div>
+        <div id="list" class="trade-list"></div>
+      </section>
+
+      <footer class="app-footer">
+        <span>Private journal · XAUUSD</span>
+        <button id="out" class="text-button" type="button">Log out</button>
+      </footer>
     </div>
   </main>
-  <input type="file" id="file" accept="image/*" hidden>
-  <div id="view" hidden><img id="shot" alt="Trade screenshot"><button id="swap" type="button">Replace image</button><button id="shut" type="button">Close</button></div>
+
+  <dialog id="trade-dialog" class="modal">
+    <form id="trade-form" class="modal-content">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">XAUUSD trade</p>
+          <h2 id="trade-dialog-title">Add trade</h2>
+        </div>
+        <button id="trade-close" class="icon-button" type="button" aria-label="Close form">×</button>
+      </div>
+      <div class="form-grid">
+        <label class="field">
+          <span>Date</span>
+          <input id="trade-date" type="date" required>
+        </label>
+        <label class="field">
+          <span>Direction</span>
+          <select id="direction" required>
+            <option value="">Choose direction</option>
+            <option value="buy">Buy</option>
+            <option value="sell">Sell</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Market condition</span>
+          <select id="market-condition" required>
+            <option value="">Choose condition</option>
+            <option value="trending">Trending</option>
+            <option value="ranging">Ranging</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Outcome</span>
+          <select id="status" required>
+            <option value="win">Win</option>
+            <option value="loss">Loss</option>
+            <option value="be">Breakeven</option>
+            <option value="nt">Not triggered</option>
+          </select>
+        </label>
+        <label class="field field-wide">
+          <span>R made or lost <small>(enter a positive amount)</small></span>
+          <input id="r" type="number" step="0.01" min="0" inputmode="decimal" placeholder="e.g. 2.5">
+        </label>
+        <label class="field">
+          <span>Before image <small>(optional)</small></span>
+          <input id="before-image" type="file" accept="image/*">
+          <small id="before-image-status" class="image-status"></small>
+        </label>
+        <label class="field">
+          <span>After image <small>(optional)</small></span>
+          <input id="after-image" type="file" accept="image/*">
+          <small id="after-image-status" class="image-status"></small>
+        </label>
+        <label class="field field-wide">
+          <span>Note <small>(optional)</small></span>
+          <textarea id="note" rows="3" maxlength="2000" placeholder="What did you notice?"></textarea>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="trade-cancel" class="button button-quiet" type="button">Cancel</button>
+        <button id="trade-save" class="button button-primary" type="submit">Save trade</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="image-dialog" class="modal image-modal">
+    <div class="image-modal-content">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">Trade screenshot</p>
+          <h2 id="image-title">Before</h2>
+        </div>
+        <button id="image-close" class="icon-button" type="button" aria-label="Close image">×</button>
+      </div>
+      <div class="image-switch" role="group" aria-label="Choose screenshot">
+        <button type="button" class="image-switch-button is-active" data-image-slot="before" aria-pressed="true">Before</button>
+        <button type="button" class="image-switch-button" data-image-slot="after" aria-pressed="false">After</button>
+      </div>
+      <div class="image-stage">
+        <img id="image-full" alt="">
+        <p id="image-empty" hidden>+<span>No image yet</span></p>
+      </div>
+      <button id="image-replace" class="button button-primary" type="button">Replace image</button>
+    </div>
+  </dialog>
+  <input id="image-file" class="visually-hidden" type="file" accept="image/*" tabindex="-1" aria-hidden="true">
+
+  <dialog id="import-dialog" class="modal">
+    <form id="import-form" class="modal-content">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">Move your history</p>
+          <h2>Import old backup</h2>
+        </div>
+        <button id="import-close" class="icon-button" type="button" aria-label="Close import form">×</button>
+      </div>
+      <label class="field" for="backup">
+        <span>Backup text</span>
+        <textarea id="backup" rows="7" required placeholder="Paste the backup text from your old journal"></textarea>
+      </label>
+      <div class="modal-actions">
+        <button id="import-cancel" class="button button-quiet" type="button">Cancel</button>
+        <button class="button button-primary" type="submit">Import trades</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
   <script src="app.js"></script>
 </body>
