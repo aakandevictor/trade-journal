@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>NifiseX Trade Journal</title>
+  <meta name="claude:search" content="A forex trading journal. Log trades with their results in R and see monthly totals, win rate, weekly breakdown and results by reason on a dark summary card.">
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>NifiseX journal</h1>
+    <p id="msg" role="status"></p>
+    <form id="login" hidden><input id="email" type="email" placeholder="Email" required autocomplete="username"><input id="pass" type="password" placeholder="Password" required autocomplete="current-password"><button>Log in</button></form>
+    <div id="app" hidden>
+      <input type="month" id="month" aria-label="Month"><div id="total"></div><div class="grid" id="stats"></div>
+      <h2 id="qh">By quarter</h2><div id="quarters"></div><h2>By week</h2><div id="weeks"></div><h2>By reason</h2><div id="reasons"></div>
+      <h2>Add a trade</h2>
+      <form id="f" class="grid"><input type="date" id="date" required aria-label="Date"><input id="pair" placeholder="Pair, e.g. EURUSD" required>
+        <select id="reason" aria-label="Reason"><option>Rejection</option><option>Break</option></select>
+        <select id="status" aria-label="Outcome"><option value="win">Win</option><option value="loss">Loss</option><option value="be">Breakeven</option><option value="nt">Not triggered</option></select>
+        <input id="r" type="number" step="0.01" min="0" placeholder="R made or lost" aria-label="R made or lost"><button>Save trade</button>
+      </form>
+      <h2>This month’s trades</h2><div id="list"></div>
+      <h2>Import old trades</h2><textarea id="backup" rows="3" placeholder="Paste the backup text from your old journal" aria-label="Old backup text"></textarea><button id="import" type="button">Import trades</button>
+      <p><button id="out" type="button">Log out</button></p>
+    </div>
+  </main>
+  <input type="file" id="file" accept="image/*" hidden>
+  <div id="view" hidden><img id="shot" alt="Trade screenshot"><button id="swap" type="button">Replace image</button><button id="shut" type="button">Close</button></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

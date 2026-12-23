@@ -1,0 +1,163 @@
+:root {
+  box-sizing: border-box;
+  --bg: #eef3f6;
+  --card: #fff;
+  --ink: #0d2230;
+  --dim: #537082;
+  --line: #c5d8e2;
+  --win: #00795a;
+  --loss: #c22f4a;
+  padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #040c14;
+    --card: #0a1a27;
+    --ink: #e6f4fa;
+    --dim: #85a5b8;
+    --line: #1c4256;
+    --win: #2bf5b0;
+    --loss: #ff6b81;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme=dark] {
+  --bg: #040c14;
+  --card: #0a1a27;
+  --ink: #e6f4fa;
+  --dim: #85a5b8;
+  --line: #1c4256;
+  --win: #2bf5b0;
+  --loss: #ff6b81;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: inherit;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px 'Chakra Petch', system-ui, sans-serif;
+}
+
+main {
+  max-width: 440px;
+  margin: auto;
+  padding: 16px;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 0;
+}
+
+h2 {
+  font-size: 15px;
+  color: var(--dim);
+  margin: 20px 0 8px;
+}
+
+#total {
+  font-size: 76px;
+  font-weight: 700;
+  margin: 4px 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.box, .row {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.box b {
+  display: block;
+  font-size: 22px;
+}
+
+.box span, small {
+  color: var(--dim);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  align-items: center;
+}
+
+#list .row {
+  flex-wrap: wrap;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: var(--bg);
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px;
+  overflow: auto;
+}
+
+#view[hidden] {
+  display: none;
+}
+
+#view img {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto 8px;
+}
+
+#view button {
+  margin-bottom: 8px;
+}
+
+.win {
+  color: var(--win);
+}
+
+.loss {
+  color: var(--loss);
+}
+
+input, select, button, textarea {
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  width: 100%;
+  min-width: 0;
+}
+
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.row button {
+  width: auto;
+  padding: 4px 10px;
+}
+
+#list .row {
+  flex-wrap: wrap;
+}
+
+[hidden] {
+  display: none !important;
+}
