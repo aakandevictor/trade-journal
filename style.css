@@ -120,6 +120,35 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: var(--muted);
 }
 
+.viewer-badge {
+  margin-left: auto;
+  padding: 6px 9px;
+  border: 1px solid rgba(243, 198, 106, .32);
+  border-radius: 99px;
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+body.is-viewer .topbar {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+body.is-viewer .viewer-badge {
+  margin-left: auto;
+}
+
+body.is-viewer #add-trade,
+body.is-viewer #share-open,
+body.is-viewer #import-open,
+body.is-viewer #out,
+body.is-viewer .trade-actions,
+body.is-viewer #period-card,
+body.is-viewer #image-replace {
+  display: none !important;
+}
+
 .message {
   min-height: 0;
   margin: 0;
@@ -656,6 +685,112 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: grid;
   grid-template-columns: 1fr;
   gap: 13px;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.toggle-row {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #07131e;
+}
+
+.toggle-row input {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  accent-color: var(--win);
+}
+
+.toggle-row span {
+  font-size: 13px;
+}
+
+.toggle-everything {
+  border-color: rgba(243, 198, 106, .3);
+}
+
+.toggle-everything span {
+  color: var(--gold);
+  font-weight: 600;
+}
+
+.created-link {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.created-link .field {
+  min-width: 0;
+  flex: 1;
+}
+
+.created-link input {
+  font-size: 12px;
+}
+
+.active-shares-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 22px;
+}
+
+.active-shares-heading h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.share-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.share-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #07131e;
+}
+
+.share-card-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.share-card-meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.share-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.viewer-period {
+  margin: -4px 0 12px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .field {

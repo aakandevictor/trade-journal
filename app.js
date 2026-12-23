@@ -1,12 +1,19 @@
 const $ = id => document.getElementById(id);
-const db = supabase.createClient('https://gwmkzkofpksqzmkikxwz.supabase.co', 'sb_publishable_rql4hvFUDerEgmPXMKPing_Ru9HLB_-');
+const SUPABASE_URL = 'https://gwmkzkofpksqzmkikxwz.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_rql4hvFUDerEgmPXMKPing_Ru9HLB_-';
+const SHARE_FUNCTION_URL = SUPABASE_URL + '/functions/v1/view-share';
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const state = {
   trades: [],
   uid: null,
   period: 'month',
   editing: null,
-  imageTarget: null
+  imageTarget: null,
+  viewer: false,
+  viewerToken: null,
+  permissions: null,
+  sharedPeriod: null
 };
 
 $('month-picker').value = today.slice(0, 7);
@@ -165,8 +172,11 @@ function selectedYear() {
 function renderBreakdowns(trades) {
   const weeks = $('weeks');
   weeks.replaceChildren();
-  $('weekly-section').hidden = state.period !== 'month';
-  if (state.period === 'month') {
+  const monthView = state.viewer
+    ? state.sharedPeriod && state.sharedPeriod.type === 'month'
+    : state.period === 'month';
+  $('weekly-section').hidden = !monthView;
+  if (monthView) {
     for (let week = 1; week <= 5; week += 1) {
       const weekTrades = trades.filter(trade => Math.ceil(Number(trade.date.slice(8, 10)) / 7) === week);
       if (weekTrades.length) addBreakdownRow(weeks, 'Week ' + week, weekTrades);
@@ -174,6 +184,11 @@ function renderBreakdowns(trades) {
     if (!weeks.childElementCount) node(weeks, 'p', 'No trades in this month.', 'muted');
   }
 
+  if (state.viewer) {
+    $('quarters-section').hidden = true;
+    return;
+  }
+  $('quarters-section').hidden = false;
   const year = selectedYear();
   $('quarters-heading').textContent = 'Quarterly breakdown · ' + year;
   const quarters = $('quarters');
@@ -231,10 +246,96 @@ function renderEquityCurve(trades) {
 }
 
 function periodLabel() {
+  if (state.viewer) return sharePeriodLabel(state.sharedPeriod);
   if (state.period === 'all') return 'All recorded trades';
   if (state.period === 'quarter') return $('year-picker').value + ' · Q' + $('quarter-select').value;
   const value = $('month-picker').value;
   return value ? new Date(value + '-01T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) : 'Select a month';
+}
+
+function sharePeriodLabel(period) {
+  if (!period || period.type === 'all') return 'All recorded trades';
+  if (period.type === 'quarter') return period.year + ' · Q' + period.quarter;
+  return new Date(period.month + '-01T00:00:00').toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+}
+
+async function requestSharedData(token) {
+  const response = await fetch(SHARE_FUNCTION_URL, {
+    method: 'POST',
+    headers: {
+      apikey: SUPABASE_PUBLISHABLE_KEY,
+      'Content-Type': 'application/json'
+    },
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+    body: JSON.stringify({ token })
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('The sharing service could not load this journal.');
+  return response.json();
+}
+
+function showUnavailableShare() {
+  $('login').hidden = true;
+  $('app').hidden = true;
+  $('share-open').hidden = true;
+  $('add-trade').hidden = true;
+  $('viewer-badge').hidden = false;
+  message('This link is not available', 'error');
+}
+
+function applySharedData(data, token) {
+  if (!data || !data.permissions || !Array.isArray(data.trades) ||
+      typeof data.permissions.results !== 'boolean' ||
+      typeof data.permissions.screenshots !== 'boolean' ||
+      typeof data.permissions.notes !== 'boolean') {
+    throw new Error('The sharing service returned an invalid response.');
+  }
+  state.viewer = true;
+  state.viewerToken = token;
+  state.permissions = data.permissions;
+  state.sharedPeriod = data.period;
+  state.period = 'all';
+  state.trades = data.trades.map(trade => ({ ...trade }));
+  document.body.classList.add('is-viewer');
+  $('login').hidden = true;
+  $('app').hidden = false;
+  $('share-open').hidden = true;
+  $('add-trade').hidden = true;
+  $('viewer-badge').hidden = false;
+  $('period-card').hidden = true;
+  $('results-panel').hidden = !state.permissions.results;
+  $('import-open').hidden = true;
+  $('out').hidden = true;
+  $('image-replace').hidden = true;
+  $('trades-eyebrow').textContent = 'Shared activity';
+  $('footer-label').textContent = 'Shared journal · View only';
+  $('viewer-period').textContent = 'Shared period: ' + sharePeriodLabel(state.sharedPeriod);
+  $('viewer-period').hidden = false;
+  message('');
+  draw();
+}
+
+async function initializeSharedView(token) {
+  state.viewer = true;
+  $('login').hidden = true;
+  $('app').hidden = true;
+  $('share-open').hidden = true;
+  $('add-trade').hidden = true;
+  $('viewer-badge').hidden = false;
+  document.body.classList.add('is-viewer');
+  message('Loading shared journal…');
+  try {
+    const data = await requestSharedData(token);
+    if (!data) {
+      showUnavailableShare();
+      return;
+    }
+    applySharedData(data, token);
+  } catch (error) {
+    $('app').hidden = true;
+    message(errorText(error), 'error');
+  }
 }
 
 function signedUrl(path) {
@@ -264,7 +365,9 @@ function imageSlot(trade, slot) {
   button.type = 'button';
   button.className = 'image-slot';
   const path = trade[slot + '_path'];
-  button.setAttribute('aria-label', (path ? 'View ' : 'Add ') + slot + ' image');
+  const sharedUrl = state.viewer && state.permissions.screenshots ? trade[slot + '_url'] : null;
+  const hasImage = state.viewer ? !!sharedUrl : !!path;
+  button.setAttribute('aria-label', (hasImage ? 'View ' : 'Add ') + slot + ' image');
   const image = document.createElement('img');
   image.alt = slot === 'before' ? 'Before trade preview' : 'After trade preview';
   image.hidden = true;
@@ -273,8 +376,22 @@ function imageSlot(trade, slot) {
   node(empty, 'small', slot === 'before' ? 'Before' : 'After');
   node(button, 'span', slot === 'before' ? 'Before' : 'After', 'image-slot-label');
   button.prepend(image);
-  setCardPreview(image, empty, path, slot === 'before' ? 'Before' : 'After').catch(error => reportError('Could not load image preview', error));
+  if (state.viewer) {
+    if (sharedUrl) {
+      image.src = sharedUrl;
+      image.hidden = false;
+      empty.hidden = true;
+    } else {
+      empty.hidden = false;
+    }
+  } else {
+    setCardPreview(image, empty, path, slot === 'before' ? 'Before' : 'After').catch(error => reportError('Could not load image preview', error));
+  }
   button.addEventListener('click', () => {
+    if (state.viewer) {
+      openSharedImage(trade, slot);
+      return;
+    }
     if (trade[slot + '_path']) {
       openImage(trade, slot);
     } else {
@@ -291,19 +408,24 @@ function renderTradeCard(trade) {
   const titleGroup = node(heading, 'div');
   const direction = trade.direction ? trade.direction[0].toUpperCase() + trade.direction.slice(1) : 'Direction not set';
   node(titleGroup, 'h3', direction + ', ' + formatDate(trade.date), 'trade-title');
-  node(titleGroup, 'p', formatStatus(trade.status), 'trade-subtitle');
-  const value = trade.status === 'nt' ? 'Not triggered' : formatR(trade.r);
-  node(heading, 'span', value, 'trade-result' + (Number(trade.r) < 0 ? ' loss' : ''));
+  if (!state.viewer || state.permissions.results) {
+    node(titleGroup, 'p', formatStatus(trade.status), 'trade-subtitle');
+    const value = trade.status === 'nt' ? 'Not triggered' : formatR(trade.r);
+    node(heading, 'span', value, 'trade-result' + (Number(trade.r) < 0 ? ' loss' : ''));
+  }
 
   const tags = node(card, 'div', '', 'trade-tags');
   node(tags, 'span', trade.market_condition ? trade.market_condition[0].toUpperCase() + trade.market_condition.slice(1) : 'Condition not set', 'trade-tag');
   node(tags, 'span', 'XAUUSD', 'trade-tag');
 
-  if (trade.note) node(card, 'p', trade.note, 'trade-note');
+  if (trade.note && (!state.viewer || state.permissions.notes)) node(card, 'p', trade.note, 'trade-note');
 
-  const slots = node(card, 'div', '', 'image-slots');
-  slots.append(imageSlot(trade, 'before'), imageSlot(trade, 'after'));
+  if (!state.viewer || state.permissions.screenshots) {
+    const slots = node(card, 'div', '', 'image-slots');
+    slots.append(imageSlot(trade, 'before'), imageSlot(trade, 'after'));
+  }
 
+  if (state.viewer) return;
   const actions = node(card, 'div', '', 'trade-actions');
   const edit = node(actions, 'button', 'Edit', 'small-button');
   edit.type = 'button';
@@ -319,11 +441,17 @@ function renderTrades(trades) {
   const newestFirst = trades.slice().sort((a, b) => byDateAndCreated(b, a));
   $('trade-count').textContent = '(' + newestFirst.length + ')';
   newestFirst.forEach(renderTradeCard);
-  if (!newestFirst.length) node(list, 'p', 'No trades in this period. Add your first trade above.', 'empty-state');
+  if (!newestFirst.length) {
+    node(list, 'p', state.viewer ? 'No trades in this shared period.' : 'No trades in this period. Add your first trade above.', 'empty-state');
+  }
 }
 
 function draw() {
   const trades = tradesForPeriod();
+  if (state.viewer && !state.permissions.results) {
+    renderTrades(trades);
+    return;
+  }
   const triggered = triggeredTrades(trades);
   const total = tradeResult(triggered);
   $('total').textContent = formatR(total);
@@ -358,6 +486,10 @@ async function setSession(session) {
   $('login').hidden = !!session;
   $('app').hidden = !session;
   $('add-trade').hidden = !session;
+  $('share-open').hidden = !session;
+  $('viewer-badge').hidden = true;
+  document.body.classList.remove('is-viewer');
+  $('footer-label').textContent = 'Private journal · XAUUSD';
   if (session) {
     await load();
   } else {
@@ -372,6 +504,11 @@ async function setSession(session) {
 }
 
 async function initialize() {
+  const shareToken = new URLSearchParams(window.location.search).get('share');
+  if (shareToken !== null) {
+    await initializeSharedView(shareToken);
+    return;
+  }
   try {
     const { data, error } = await db.auth.getSession();
     if (error) {
@@ -436,6 +573,215 @@ document.querySelectorAll('.period-tab').forEach(button => {
 $('month-picker').addEventListener('change', draw);
 $('year-picker').addEventListener('change', draw);
 $('quarter-select').addEventListener('change', draw);
+
+function syncSharePeriod() {
+  const period = $('share-period').value;
+  $('share-month-wrap').hidden = period !== 'month';
+  $('share-quarter-wrap').hidden = period !== 'quarter';
+}
+
+function sharePeriodFromRow(row) {
+  return {
+    type: row.period_type,
+    month: row.period_month,
+    year: row.period_year,
+    quarter: row.period_quarter
+  };
+}
+
+function shareUrl(token) {
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('share', token);
+  return url.toString();
+}
+
+function createShareToken() {
+  if (!window.crypto || !window.crypto.getRandomValues) {
+    throw new Error('Secure random tokens are unavailable. Open the site over HTTPS.');
+  }
+  const bytes = new Uint8Array(32);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.className = 'visually-hidden';
+  document.body.append(field);
+  field.select();
+  const copied = document.execCommand('copy');
+  field.remove();
+  if (!copied) throw new Error('Copy was blocked. Select and copy the link manually.');
+}
+
+function renderShareLinks(rows) {
+  const list = $('share-list');
+  list.replaceChildren();
+  const now = Date.now();
+  const active = rows.filter(row => !row.revoked && (!row.expires_at || Date.parse(row.expires_at) > now));
+  if (!active.length) {
+    node(list, 'p', 'No active links.', 'muted');
+    return;
+  }
+  active.forEach(row => {
+    const card = node(list, 'article', '', 'share-card');
+    const details = node(card, 'div');
+    node(details, 'p', sharePeriodLabel(sharePeriodFromRow(row)), 'share-card-title');
+    const expiry = row.expires_at
+      ? 'Expires ' + new Date(row.expires_at).toLocaleString()
+      : 'Until you turn it off';
+    node(details, 'p', expiry, 'share-card-meta');
+    const actions = node(card, 'div', '', 'share-card-actions');
+    const copy = node(actions, 'button', 'Copy', 'small-button');
+    copy.type = 'button';
+    copy.addEventListener('click', async () => {
+      try {
+        await copyText(shareUrl(row.token));
+        message('Share link copied.', 'success');
+      } catch (error) {
+        reportError('Could not copy link', error);
+      }
+    });
+    const revoke = node(actions, 'button', 'Turn off', 'small-button danger');
+    revoke.type = 'button';
+    revoke.addEventListener('click', () => revokeShareLink(row));
+  });
+}
+
+async function loadShareLinks() {
+  if (!state.uid) return;
+  try {
+    const { data, error } = await db.from('share_links')
+      .select('id,token,period_type,period_month,period_year,period_quarter,expires_at,revoked,created_at')
+      .eq('owner_id', state.uid)
+      .eq('revoked', false)
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(error.message);
+    renderShareLinks(data || []);
+  } catch (error) {
+    reportError('Could not load active share links', error);
+  }
+}
+
+async function revokeShareLink(row) {
+  if (!window.confirm('Turn off this share link? Anyone using it will lose access.')) return;
+  try {
+    const { error } = await db.from('share_links')
+      .update({ revoked: true })
+      .eq('id', row.id)
+      .eq('owner_id', state.uid);
+    if (error) throw new Error(error.message);
+    message('Share link turned off.', 'success');
+    await loadShareLinks();
+  } catch (error) {
+    reportError('Could not turn off share link', error);
+  }
+}
+
+function openShareManager() {
+  $('share-form').reset();
+  $('share-period').value = state.period;
+  $('share-month').value = $('month-picker').value || today.slice(0, 7);
+  $('share-year').value = $('year-picker').value || today.slice(0, 4);
+  $('share-quarter').value = $('quarter-select').value || '1';
+  $('share-results').checked = true;
+  $('share-screenshots').checked = true;
+  $('share-notes').checked = false;
+  $('share-everything').checked = false;
+  $('share-expiry').value = '7';
+  $('created-link').hidden = true;
+  syncSharePeriod();
+  $('share-dialog').showModal();
+  loadShareLinks();
+}
+
+$('share-open').addEventListener('click', openShareManager);
+$('share-close').addEventListener('click', () => $('share-dialog').close());
+$('share-period').addEventListener('change', syncSharePeriod);
+$('refresh-shares').addEventListener('click', loadShareLinks);
+$('share-everything').addEventListener('change', () => {
+  const include = $('share-everything').checked;
+  $('share-results').checked = include;
+  $('share-screenshots').checked = include;
+  $('share-notes').checked = include;
+});
+['share-results', 'share-screenshots', 'share-notes'].forEach(id => {
+  $(id).addEventListener('change', () => {
+    $('share-everything').checked =
+      $('share-results').checked &&
+      $('share-screenshots').checked &&
+      $('share-notes').checked;
+  });
+});
+$('copy-created-link').addEventListener('click', async () => {
+  try {
+    await copyText($('share-url').value);
+    message('Share link copied.', 'success');
+  } catch (error) {
+    reportError('Could not copy link', error);
+  }
+});
+$('share-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!state.uid) {
+    message('Sign in before creating a share link.', 'error');
+    return;
+  }
+  let token;
+  try {
+    token = createShareToken();
+  } catch (error) {
+    reportError('Could not create secure share link', error);
+    return;
+  }
+
+  const periodType = $('share-period').value;
+  const record = {
+    owner_id: state.uid,
+    token,
+    period_type: periodType,
+    period_month: periodType === 'month' ? $('share-month').value : null,
+    period_year: periodType === 'quarter' ? Number($('share-year').value) : null,
+    period_quarter: periodType === 'quarter' ? Number($('share-quarter').value) : null,
+    include_results: $('share-results').checked,
+    include_screenshots: $('share-screenshots').checked,
+    include_notes: $('share-notes').checked,
+    expires_at: $('share-expiry').value === 'never'
+      ? null
+      : new Date(Date.now() + Number($('share-expiry').value) * 86400000).toISOString()
+  };
+  if (periodType === 'month' && !record.period_month) {
+    message('Choose a month for this share link.', 'error');
+    return;
+  }
+  if (periodType === 'quarter' &&
+      (!Number.isInteger(record.period_year) || record.period_year < 1970 || record.period_year > 2100)) {
+    message('Choose a valid year for this share link.', 'error');
+    return;
+  }
+
+  const createButton = $('share-create');
+  createButton.disabled = true;
+  try {
+    const { error } = await db.from('share_links').insert(record);
+    if (error) throw new Error(error.message);
+    $('share-url').value = shareUrl(token);
+    $('created-link').hidden = false;
+    message('Share link created. Anyone with the link can view the selected data.', 'success');
+    await loadShareLinks();
+  } catch (error) {
+    reportError('Could not create share link', error);
+  } finally {
+    createButton.disabled = false;
+  }
+});
 
 function updateImageStatuses(trade) {
   $('before-image-status').textContent = trade && trade.before_path ? 'An image is saved; choosing a file replaces it.' : '';
@@ -589,6 +935,34 @@ async function openImage(trade, slot) {
   await renderFullImage();
 }
 
+async function openSharedImage(trade, slot) {
+  state.imageTarget = { trade, slot };
+  $('image-dialog').showModal();
+  await refreshSharedImage(trade, slot);
+}
+
+async function refreshSharedImage(trade, slot) {
+  try {
+    const data = await requestSharedData(state.viewerToken);
+    if (!data) {
+      $('image-dialog').close();
+      showUnavailableShare();
+      return;
+    }
+    const freshTrade = data.trades.find(item => item.id === trade.id);
+    if (!freshTrade) {
+      $('image-dialog').close();
+      message('This screenshot is no longer available.', 'error');
+      return;
+    }
+    applySharedData(data, state.viewerToken);
+    state.imageTarget = { trade: freshTrade, slot };
+    await renderFullImage();
+  } catch (error) {
+    reportError('Could not refresh shared screenshot', error);
+  }
+}
+
 async function renderFullImage() {
   const target = state.imageTarget;
   if (!target) return;
@@ -601,6 +975,20 @@ async function renderFullImage() {
   });
   const image = $('image-full');
   const empty = $('image-empty');
+  if (state.viewer) {
+    const url = trade[slot + '_url'];
+    if (!url) {
+      image.hidden = true;
+      image.removeAttribute('src');
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    image.src = url;
+    image.alt = slot === 'before' ? 'Before trade screenshot' : 'After trade screenshot';
+    image.hidden = false;
+    return;
+  }
   const path = trade[slot + '_path'];
   if (!path) {
     image.hidden = true;
@@ -624,12 +1012,20 @@ async function renderFullImage() {
 document.querySelectorAll('.image-switch-button').forEach(button => {
   button.addEventListener('click', async () => {
     if (!state.imageTarget) return;
-    state.imageTarget.slot = button.dataset.imageSlot;
-    await renderFullImage();
+    const { trade } = state.imageTarget;
+    const slot = button.dataset.imageSlot;
+    state.imageTarget.slot = slot;
+    if (state.viewer) {
+      await refreshSharedImage(trade, slot);
+    } else {
+      await renderFullImage();
+    }
   });
 });
 $('image-close').addEventListener('click', () => $('image-dialog').close());
-$('image-replace').addEventListener('click', () => $('image-file').click());
+$('image-replace').addEventListener('click', () => {
+  if (!state.viewer) $('image-file').click();
+});
 $('image-file').addEventListener('change', async () => {
   const file = $('image-file').files[0];
   const target = state.imageTarget;

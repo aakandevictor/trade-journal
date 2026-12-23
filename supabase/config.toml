@@ -1,0 +1,2 @@
+[functions.view-share]
+verify_jwt = false
