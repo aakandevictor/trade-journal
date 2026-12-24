@@ -29,11 +29,24 @@ Supabase provides `SUPABASE_URL` to Edge Functions automatically.
 
 The matching local configuration is in `supabase/config.toml`. The function is read-only, accepts a POST body containing the token, filters trades by `user_id` and the selected period, and returns only enabled fields. It never returns storage paths or the service-role key. Signed screenshot URLs last five minutes; opening or switching an image requests fresh URLs.
 
-## 4. Test the website before publishing
+## 4. Test locally and install the PWA
 
-The site still uses plain HTML, CSS, and JavaScript; there is no build step. To test without pushing this branch, serve the site folder on `localhost` (for example, with VS Code Live Server) and open the local URL. Do not open `index.html` as a `file://` URL. The share link will use the same local URL, so open it in a private/incognito window on the same computer.
+The site now includes a web app manifest, a service worker, and PNG install icons. Serve the project folder over localhost to test it; service workers do not run from `file://`.
 
-`netlify.toml` sets `Referrer-Policy: no-referrer` so the token in a share URL is not sent as a referrer. After the checklist passes, publish the tested website to Netlify through your normal static-site deployment. The `sharing` branch is local and has not been pushed or merged.
+1. In VS Code, open the Extensions view and install **Live Server** if it is not already installed.
+2. Open `index.html`, then choose **Go Live** from the VS Code status bar. Open the localhost URL it displays.
+3. In browser developer tools, open **Application** (Chrome/Edge) → **Manifest** and confirm the name, theme color, portrait orientation, and all three icons.
+4. Open **Service Workers** and confirm `sw.js` is activated. In **Network**, enable offline mode and reload: the app should show the offline message. Turn network back on and reload.
+5. Test at a narrow phone viewport and check that the page has no horizontal scrolling. Try sign-in, trades, and sharing while online.
+6. To test installation, use the browser's **Install app** option. For Android APK packaging with PWABuilder, use the deployed HTTPS website URL after it is ready; localhost and `file://` are not the production APK source.
+
+The service worker uses network-first behavior for the app shell and static assets. It does not cache Supabase calls, images, or URLs containing `share=`. Offline mode only provides an offline notice; login, trade data, sharing, and screenshots still require the network.
+
+## 5. Deploy the static website to Netlify
+
+The site still uses plain HTML, CSS, and JavaScript; there is no build step. Deploy the contents of the site root to Netlify using your normal static-site deployment. `netlify.toml` sets `Referrer-Policy: no-referrer` so the token in a share URL is not sent as a referrer.
+
+After testing, publish the tested website to Netlify through your normal static-site deployment. The PWA configuration uses the site root (`/`) as its app identity and start URL. The `app` branch is local and has not been pushed or merged.
 
 ## Test checklist
 

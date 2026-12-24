@@ -16,7 +16,6 @@
 }
 
 body {
-  min-width: 320px;
   min-height: 100vh;
   margin: 0;
   background:
@@ -24,7 +23,12 @@ body {
     var(--bg);
   color: var(--ink);
   font: 15px var(--font);
-  padding: env(safe-area-inset-top, 0) 0 env(safe-area-inset-bottom, 0);
+  padding:
+    env(safe-area-inset-top, 0)
+    env(safe-area-inset-right, 0)
+    env(safe-area-inset-bottom, 0)
+    env(safe-area-inset-left, 0);
+  overflow-x: clip;
 }
 
 button, input, select, textarea {
@@ -47,6 +51,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 .app-shell {
   width: min(100% - 24px, 1120px);
+  min-width: 0;
   margin: 0 auto;
   padding: 18px 0 32px;
 }
@@ -58,17 +63,24 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 }
 
 .topbar {
+  flex-wrap: wrap;
+  gap: 8px;
   min-height: 54px;
   margin-bottom: 14px;
 }
 
 .brand {
+  min-width: 0;
   justify-content: flex-start;
   gap: 10px;
   color: var(--ink);
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
+}
+
+.brand > span:last-child {
+  overflow-wrap: anywhere;
 }
 
 .brand strong {
@@ -236,6 +248,15 @@ body.is-viewer #image-replace {
   border-radius: 9px;
   background: #07131e;
   padding: 7px 10px;
+}
+
+.picker-wrap {
+  min-width: 0;
+}
+
+.picker-wrap input {
+  width: 100%;
+  min-width: 0;
 }
 
 .quarter-picker input {
@@ -493,6 +514,7 @@ body.is-viewer #image-replace {
 }
 
 .trade-card {
+  min-width: 0;
   padding: 14px;
 }
 
@@ -760,6 +782,8 @@ body.is-viewer #image-replace {
 
 .share-card {
   display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -815,6 +839,26 @@ body.is-viewer #image-replace {
   border-radius: 9px;
   background: #07131e;
   padding: 10px 11px;
+}
+
+@media (max-width: 420px) {
+  .period-card {
+    flex-wrap: wrap;
+  }
+
+  .picker-wrap {
+    width: 100%;
+  }
+
+  .period-tab {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+
+  .trades-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
 }
 
 .field input[type="file"] {

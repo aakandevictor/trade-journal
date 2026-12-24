@@ -1100,3 +1100,15 @@ $('import-form').addEventListener('submit', async event => {
 });
 
 initialize();
+
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/sw.js', { scope: '/' })
+    .catch(error => console.error('Service worker registration failed.', error));
+}
+
+if (document.readyState === 'complete') {
+  registerServiceWorker();
+} else {
+  window.addEventListener('load', registerServiceWorker, { once: true });
+}
