@@ -1,0 +1,7 @@
+*.keystore
+*.jks
+signing-key-info.txt
+*.apk
+*.aab
+*PWABuilder*.zip
+*pwabuilder*.zip

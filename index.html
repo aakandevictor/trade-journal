@@ -4,24 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#040c14">
-  <title>NifiseX Gold Journal</title>
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="My Trade Journal — track trades, review performance, and privately share selected results.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="My Trade Journal">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <title>My Trade Journal</title>
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#" aria-label="NifiseX gold journal home">
-        <span class="brand-mark" aria-hidden="true">N</span>
-        <span>NifiseX <strong>gold journal</strong></span>
+      <a class="brand" href="#" aria-label="My Trade Journal home">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span>My <strong>Trade Journal</strong></span>
       </a>
+      <span id="viewer-badge" class="viewer-badge" hidden>View only</span>
+      <button id="share-open" class="button button-quiet" type="button" hidden>Share</button>
       <button id="add-trade" class="button button-primary" type="button" hidden>+ Add trade</button>
     </header>
 
     <p id="msg" class="message" role="status" aria-live="polite"></p>
 
     <form id="login" class="login-card" hidden>
-      <h1>Welcome back</h1>
+      <h1>My Trade Journal</h1>
       <p>Sign in to your private trade journal.</p>
       <label for="email">Email</label>
       <input id="email" type="email" required autocomplete="username">
@@ -31,7 +39,7 @@
     </form>
 
     <div id="app" hidden>
-      <section class="period-card" aria-label="Reporting period">
+      <section id="period-card" class="period-card" aria-label="Reporting period">
         <div class="period-tabs" role="group" aria-label="Select period">
           <button type="button" class="period-tab is-active" data-period="month" aria-pressed="true">Month</button>
           <button type="button" class="period-tab" data-period="quarter" aria-pressed="false">Quarter</button>
@@ -54,6 +62,7 @@
         </div>
       </section>
 
+      <div id="results-panel">
       <section class="summary-card" aria-labelledby="total-label">
         <div class="summary-heading">
           <div>
@@ -88,28 +97,112 @@
         <div id="weeks" class="breakdown-list"></div>
       </section>
 
-      <section class="panel breakdown-panel">
+      <section id="quarters-section" class="panel breakdown-panel">
         <div class="panel-heading"><span class="panel-icon">◫</span><h2 id="quarters-heading">Quarterly breakdown</h2></div>
         <div id="quarters" class="breakdown-list"></div>
       </section>
+      </div>
 
       <section class="trades-section">
         <div class="trades-heading">
           <div>
-            <p class="eyebrow">Your activity</p>
+            <p id="trades-eyebrow" class="eyebrow">Your activity</p>
             <h2>Trades <span id="trade-count" class="muted"></span></h2>
           </div>
           <button id="import-open" class="button button-quiet" type="button">Import backup</button>
         </div>
+        <p id="viewer-period" class="viewer-period" hidden></p>
         <div id="list" class="trade-list"></div>
       </section>
 
       <footer class="app-footer">
-        <span>Private journal · XAUUSD</span>
+        <span id="footer-label">Private journal · XAUUSD</span>
         <button id="out" class="text-button" type="button">Log out</button>
       </footer>
     </div>
   </main>
+
+  <dialog id="share-dialog" class="modal">
+    <div class="modal-content">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">Private access link</p>
+          <h2>Share journal</h2>
+        </div>
+        <button id="share-close" class="icon-button" type="button" aria-label="Close sharing">×</button>
+      </div>
+      <form id="share-form">
+        <div class="form-grid">
+          <label class="field field-wide">
+            <span>Period</span>
+            <select id="share-period">
+              <option value="month">Month</option>
+              <option value="quarter">Quarter</option>
+              <option value="all">Everything</option>
+            </select>
+          </label>
+          <label id="share-month-wrap" class="field field-wide">
+            <span>Month</span>
+            <input id="share-month" type="month">
+          </label>
+          <div id="share-quarter-wrap" class="field-row field-wide" hidden>
+            <label class="field">
+              <span>Year</span>
+              <input id="share-year" type="number" min="1970" max="2100" inputmode="numeric">
+            </label>
+            <label class="field">
+              <span>Quarter</span>
+              <select id="share-quarter">
+                <option value="1">Q1</option>
+                <option value="2">Q2</option>
+                <option value="3">Q3</option>
+                <option value="4">Q4</option>
+              </select>
+            </label>
+          </div>
+          <label class="toggle-row field-wide">
+            <input id="share-results" type="checkbox" checked>
+            <span>Results and curve</span>
+          </label>
+          <label class="toggle-row field-wide">
+            <input id="share-screenshots" type="checkbox" checked>
+            <span>Screenshots</span>
+          </label>
+          <label class="toggle-row field-wide">
+            <input id="share-notes" type="checkbox">
+            <span>Notes</span>
+          </label>
+          <label class="toggle-row toggle-everything field-wide">
+            <input id="share-everything" type="checkbox">
+            <span>Share everything</span>
+          </label>
+          <label class="field field-wide">
+            <span>Expiry</span>
+            <select id="share-expiry">
+              <option value="7">7 days</option>
+              <option value="30">30 days</option>
+              <option value="never">Until I turn it off</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button id="share-create" class="button button-primary" type="submit">Create link</button>
+        </div>
+      </form>
+      <div id="created-link" class="created-link" hidden>
+        <label class="field" for="share-url">
+          <span>Share link</span>
+          <input id="share-url" type="url" readonly>
+        </label>
+        <button id="copy-created-link" class="button button-primary" type="button">Copy</button>
+      </div>
+      <div class="active-shares-heading">
+        <h3>Active links</h3>
+        <button id="refresh-shares" class="text-button" type="button">Refresh</button>
+      </div>
+      <div id="share-list" class="share-list"></div>
+    </div>
+  </dialog>
 
   <dialog id="trade-dialog" class="modal">
     <form id="trade-form" class="modal-content">
