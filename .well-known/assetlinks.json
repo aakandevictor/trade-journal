@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.netlify.mytradejournalx.twa",
+        "sha256_cert_fingerprints": ["5D:C3:11:CC:23:15:63:B8:1D:ED:B8:76:78:0C:11:7E:78:C4:55:FA:06:0A:7C:7F:8E:91:8B:86:95:7A:04:AA"]
+      }
+    }]
